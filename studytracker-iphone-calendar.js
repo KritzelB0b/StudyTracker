@@ -1,4 +1,4 @@
-/* iPhone read-only iCal subscription controls; secrets stay in memory, never localStorage. */
+/* iPhone read-only iCal subscription controls; credentials stay only in this tab's memory. */
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id);
