@@ -7,7 +7,7 @@
  const status=$('iphoneCalendarStatus'), create=$('iphoneCalendarCreate');
  const revoke=$('iphoneCalendarRevoke'),copy=$('iphoneCalendarCopy');
  const linkBox=$('iphoneCalendarLinkBox'),linkInput=$('iphoneCalendarLink');
- let active=false, busy=false, shownUrl='', loaded=false, generation=0;
+ let active=false, busy=false, shownUrl='', issuedAt='', loaded=false, generation=0;
  const connected=()=>!!cloudToken&&cloudActive&&!cloudConflict&&
    !document.body.classList.contains('st-auth-locked');
  const message=text=>{status.textContent=text};
@@ -24,7 +24,7 @@
  }
  async function refresh(){
   if(!connected()){
-   ++generation;active=false;loaded=false;shownUrl='';paint();
+   ++generation;active=false;loaded=false;shownUrl='';issuedAt='';paint();
    message(cloudConflict?'Cloud-Konflikt: Bitte zuerst die Synchronisierung klären.':
      'Melde dich an und warte, bis deine Cloud-Daten synchronisiert sind.');
    return;
@@ -37,7 +37,9 @@
    if(requestId!==generation||!connected())return;
    active=data.active===true;
    loaded=true;
-   shownUrl=''; // The server intentionally never re-sends previously issued secrets.
+   // Keep the link visible in this logged-in tab, but clear it if another device rotated it.
+   if(!active||(issuedAt&&data.created_at!==issuedAt))shownUrl='';
+   issuedAt=active?(data.created_at||''):'';
    paint();
    if(active)message('iPhone-Kalenderabo ist aktiv. Der Link wird aus Sicherheitsgründen nur beim Erstellen angezeigt. Falls du ihn nicht mehr hast, kannst du einen neuen erzeugen (der alte wird ungültig).');
    else message('Noch kein iPhone-Kalenderabo erstellt. Nur geplante Termine werden übertragen.');
@@ -56,9 +58,9 @@
    if(requestId!==generation||!connected())return;
    if(!result?.url||!String(result.url).startsWith(API+'/calendar/iphone/feed/'))
     throw Error('Ungültiger Abonnementlink vom Server.');
-   shownUrl=result.url;active=true;loaded=true;paint();
+   shownUrl=result.url;issuedAt=result.created_at||'';active=true;loaded=true;paint();
    message('Privater Kalenderlink erstellt. Kopiere ihn und füge ihn einmalig als Kalenderabonnement auf deinem iPhone hinzu.');
-  }catch(e){if(requestId===generation)message('Kalenderlink konnte nicht erstellt werden: '+String(e.message||'Verbindungsfehler'))}
+  }catch(e){if(requestId===generation){shownUrl='';paint();message('Kalenderlink konnte nicht bestätigt werden: '+String(e.message||'Verbindungsfehler')+'. Bitte den Status neu laden, bevor du den bisherigen Link weiterverwendest.')}}
   finally{busy=false;paint()}
  });
  revoke.addEventListener('click',async()=>{
@@ -68,7 +70,7 @@
   try{
    await cloudRequest('/calendar/iphone','DELETE');
    if(requestId!==generation||!connected())return;
-   shownUrl='';active=false;loaded=true;paint();
+   shownUrl='';issuedAt='';active=false;loaded=true;paint();
    message('Abo widerrufen. Neue Zugriffe über den bisherigen Link sind gesperrt.');
   }catch(e){if(requestId===generation)message('Widerruf fehlgeschlagen: '+String(e.message||'Verbindungsfehler'))}
   finally{busy=false;paint()}
@@ -89,7 +91,7 @@
   }
  });
  document.addEventListener('st-cloud-credentials',()=>{
-  ++generation;active=false;shownUrl='';loaded=false;paint();
+  ++generation;active=false;shownUrl='';issuedAt='';loaded=false;paint();
   if(cloudToken)setTimeout(refresh,2500);
   else message('Abgemeldet. Kalenderverwaltung ist nur mit Anmeldung verfügbar.');
  });
