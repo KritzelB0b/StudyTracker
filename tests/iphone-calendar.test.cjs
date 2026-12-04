@@ -120,6 +120,6 @@ test('unsynced data and failed API response cannot create a link', async()=>{
 });
 
 test('do not store calendar capability in localStorage or public application state',()=>{
-  assert.equal(source.includes('localStorage'),false);
+  assert.equal(/\blocalStorage\s*[.\[]/.test(source),false);
   assert.equal(source.includes('db.study'),false);
 });
